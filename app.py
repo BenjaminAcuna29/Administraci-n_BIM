@@ -37,68 +37,132 @@ st.set_page_config(
 )
 
 PALETTE = {
-    "navy": "#12253F",
-    "navy_light": "#203B5D",
-    "orange": "#F28C28",
-    "gray": "#64748B",
-    "light": "#F3F6FA",
+    "graphite": "#293241",
+    "steel": "#3D5A80",
+    "sky": "#98C1D9",
+    "ice": "#E0FBFC",
+    "coral": "#EE6C4D",
     "white": "#FFFFFF",
-    "green": "#15966B",
-    "red": "#C54141",
 }
-CATEGORY_COLORS = {
-    "Materiales": "#F28C28",
-    "Mano de obra": "#203B5D",
-    "Maquinaria": "#5582B0",
-    "Subcontratos": "#9AA9BA",
-    "Sin clasificar": "#C8D1DC",
-}
+PLOTLY_SEQUENCE = [
+    PALETTE["steel"],
+    PALETTE["coral"],
+    PALETTE["sky"],
+    PALETTE["graphite"],
+    PALETTE["ice"],
+]
 
 st.markdown(
     """
     <style>
-    .stApp { background: #F3F6FA; color: #17283D; }
-    [data-testid="stSidebar"] { background: #12253F; }
-    [data-testid="stSidebar"] * { color: #F5F7FA; }
+    .stApp, [data-testid="stAppViewContainer"] {
+        background: linear-gradient(135deg, #E0FBFC 0%, #FFFFFF 58%) !important;
+        color: #293241 !important;
+    }
+    [data-testid="stHeader"] { background: #293241; }
+    [data-testid="stSidebar"] {
+        background: #293241;
+        color: #E0FBFC;
+    }
+    [data-testid="stSidebar"] * { color: #E0FBFC; }
+    [data-testid="stSidebar"] input,
+    [data-testid="stSidebar"] textarea,
+    [data-testid="stSidebar"] [role="combobox"] {
+        background: #FFFFFF !important;
+        color: #293241 !important;
+    }
+    [data-testid="stSidebar"] [role="combobox"] * {
+        color: #293241 !important;
+    }
+    [data-testid="stSidebar"] button {
+        background: #E0FBFC;
+        border-color: #98C1D9;
+        color: #293241 !important;
+    }
+    [data-testid="stSidebar"] button * {
+        color: #293241 !important;
+    }
+    [data-testid="stSidebar"] [data-testid="stFileUploaderDropzone"] {
+        background: #3D5A80 !important;
+        border: 1px solid #98C1D9 !important;
+        color: #E0FBFC !important;
+    }
+    [data-testid="stSidebar"] [data-testid="stFileUploaderDropzone"] * {
+        color: #E0FBFC !important;
+    }
+    [data-testid="stSidebar"] [data-testid="stFileUploaderDropzone"] button {
+        background: #E0FBFC !important;
+        border-color: #98C1D9 !important;
+        color: #293241 !important;
+    }
+    [data-testid="stSidebar"] [data-testid="stFileUploaderDropzone"] button * {
+        color: #293241 !important;
+    }
     [data-testid="stMetric"] {
-        background: #FFFFFF; border: 1px solid #E1E7EF; border-radius: 12px;
-        padding: 16px 18px; box-shadow: 0 3px 12px rgba(18,37,63,.05);
+        background: #E0FBFC;
+        border: 1px solid #3D5A80;
+        border-left: 4px solid #EE6C4D;
+        border-radius: 12px;
+        padding: 16px 18px;
+        box-shadow: 0 3px 12px rgba(41,50,65,.08);
     }
     [data-testid="stMetricLabel"],
     [data-testid="stMetricLabel"] *,
     [data-testid="stMetricValue"],
     [data-testid="stMetricDelta"] {
-        color: #12253F !important;
+        color: #293241 !important;
         opacity: 1 !important;
     }
     [data-testid="stMetricLabel"] {
         font-weight: 600;
     }
     [data-testid="stTabs"] [data-testid="stTab"] {
-        color: #42536A !important;
-        background: #E4EBF3 !important;
+        color: #3D5A80 !important;
+        background: #E0FBFC !important;
         border-radius: 8px 8px 0 0;
         font-weight: 600;
         margin-right: 4px;
     }
     [data-testid="stTabs"] [data-testid="stTab"] * {
-        color: #42536A !important;
+        color: #3D5A80 !important;
     }
     [data-testid="stTabs"] [data-testid="stTab"][aria-selected="true"] {
         color: #FFFFFF !important;
-        background: #203B5D !important;
-        box-shadow: inset 0 -3px 0 #F28C28;
+        background: #3D5A80 !important;
+        box-shadow: inset 0 -3px 0 #EE6C4D;
     }
     [data-testid="stTabs"] [data-testid="stTab"][aria-selected="true"] * {
         color: #FFFFFF !important;
     }
-    h1, h2, h3 { color: #12253F; }
-    .hero { background: linear-gradient(110deg,#12253F,#203B5D); color: white;
+    .stButton > button[kind="primary"] {
+        background: #EE6C4D !important;
+        border: 2px solid #EE6C4D !important;
+        color: #293241 !important;
+        font-weight: 700;
+    }
+    [data-testid="stAlert"] {
+        background: #E0FBFC;
+        border: 1px solid #98C1D9;
+        color: #293241;
+    }
+    [data-testid="stAlert"] p { color: #293241 !important; }
+    [data-testid="stAlertContainer"] {
+        background: #E0FBFC !important;
+        border: 1px solid #98C1D9 !important;
+        border-left: 4px solid #EE6C4D !important;
+        color: #293241 !important;
+    }
+    [data-testid^="stAlertContent"],
+    [data-testid^="stAlertContent"] * {
+        color: #293241 !important;
+    }
+    h1, h2, h3 { color: #3D5A80; }
+    .hero { background: linear-gradient(110deg,#293241,#3D5A80); color: #FFFFFF;
         padding: 24px 28px; border-radius: 16px; margin-bottom: 18px; }
-    .hero h1 { color: white; margin: 0; font-size: 1.8rem; }
-    .hero p { color: #DCE5EF; margin: 7px 0 0; }
-    .note { border-left: 4px solid #F28C28; padding: 10px 14px;
-        background: white; border-radius: 4px; color: #42536A; }
+    .hero h1 { color: #FFFFFF; margin: 0; font-size: 1.8rem; }
+    .hero p { color: #E0FBFC; margin: 7px 0 0; }
+    .note { border-left: 4px solid #EE6C4D; padding: 10px 14px;
+        background: #E0FBFC; border-radius: 4px; color: #293241; }
     </style>
     """,
     unsafe_allow_html=True,
@@ -742,10 +806,30 @@ def figure_style(fig, height: int = 360):
     fig.update_layout(
         height=height,
         margin=dict(l=12, r=12, t=42, b=14),
-        paper_bgcolor="rgba(0,0,0,0)",
-        plot_bgcolor="rgba(0,0,0,0)",
-        font=dict(color=PALETTE["navy"], family="Arial"),
+        colorway=PLOTLY_SEQUENCE,
+        paper_bgcolor=PALETTE["white"],
+        plot_bgcolor=PALETTE["ice"],
+        font=dict(color=PALETTE["graphite"], family="Arial"),
+        title_font_color=PALETTE["steel"],
         legend_title_text="",
+    )
+    fig.update_xaxes(
+        gridcolor=PALETTE["sky"],
+        linecolor=PALETTE["sky"],
+        zerolinecolor=PALETTE["sky"],
+        tickfont_color=PALETTE["graphite"],
+        title_font_color=PALETTE["steel"],
+    )
+    fig.update_yaxes(
+        gridcolor=PALETTE["sky"],
+        linecolor=PALETTE["sky"],
+        zerolinecolor=PALETTE["sky"],
+        tickfont_color=PALETTE["graphite"],
+        title_font_color=PALETTE["steel"],
+    )
+    fig.update_traces(
+        marker_line_color=PALETTE["steel"],
+        marker_line_width=1,
     )
     return fig
 
@@ -898,8 +982,12 @@ def create_html_report(
     category_fig,
     pareto_fig,
 ) -> bytes:
-    chart_one = pio.to_html(category_fig, full_html=False, include_plotlyjs="cdn")
-    chart_two = pio.to_html(pareto_fig, full_html=False, include_plotlyjs=False)
+    chart_one = pio.to_html(
+        figure_style(category_fig), full_html=False, include_plotlyjs="cdn"
+    )
+    chart_two = pio.to_html(
+        figure_style(pareto_fig), full_html=False, include_plotlyjs=False
+    )
     cost_m2 = fmt_money(cost_per_m2) if cost_per_m2 is not None else "No disponible"
     table_budget = budget.to_html(index=False, classes="data", border=0)
     table_resources = resources.to_html(index=False, classes="data", border=0)
@@ -907,17 +995,20 @@ def create_html_report(
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Reporte de presupuesto | {escape_html(project)}</title>
 <style>
-body{{font-family:Arial,sans-serif;background:#f3f6fa;color:#17283d;margin:0}}
-header{{background:#12253f;color:white;padding:28px 5vw}}header h1{{margin:0}}
+body{{font-family:Arial,sans-serif;background:linear-gradient(135deg,#e0fbfc,#ffffff 58%);color:#293241;margin:0}}
+header{{background:#293241;color:#e0fbfc;padding:28px 5vw}}header h1{{margin:0;color:#ffffff}}
 main{{max-width:1500px;margin:24px auto;padding:0 20px}}
 .kpis{{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px}}
-.card,.panel{{background:white;border:1px solid #e1e7ef;border-radius:12px;padding:18px;margin:14px 0}}
-.card small{{color:#64748b}}.card strong{{display:block;font-size:1.55rem;color:#12253f;margin-top:8px}}
+.card,.panel{{background:#e0fbfc;border:1px solid #3d5a80;border-radius:12px;padding:18px;margin:14px 0}}
+.card{{border-left:4px solid #ee6c4d}}.card small{{color:#3d5a80}}.card strong{{display:block;font-size:1.55rem;color:#293241;margin-top:8px}}
+.panel h2{{color:#3d5a80}}
 .grid{{display:grid;grid-template-columns:repeat(auto-fit,minmax(400px,1fr));gap:14px}}
 .table-wrap{{overflow:auto;max-height:520px}}table.data{{border-collapse:collapse;width:100%;font-size:13px}}
-table.data th{{background:#12253f;color:white;text-align:left;position:sticky;top:0}}
-table.data th,table.data td{{padding:8px;border-bottom:1px solid #e1e7ef}}
-footer{{color:#64748b;padding:24px 5vw;font-size:12px}}
+table.data th{{background:#3d5a80;color:#ffffff;text-align:left;position:sticky;top:0}}
+table.data th,table.data td{{padding:8px;border-bottom:1px solid #98c1d9}}
+table.data td{{color:#293241;background:#ffffff}}
+table.data tbody tr:hover td{{background:#e0fbfc}}
+footer{{color:#3d5a80;padding:24px 5vw;font-size:12px}}
 </style></head>
 <body><header><h1>Reporte de análisis presupuestario</h1><p>{escape_html(project)} · Generado desde el libro Excel cargado</p></header>
 <main><section class="kpis">
@@ -1137,14 +1228,17 @@ with tabs[0]:
                 values="Costo calculado",
                 hole=.58,
                 color="Categoría",
-                color_discrete_map=CATEGORY_COLORS,
+                color_discrete_sequence=PLOTLY_SEQUENCE,
                 title="Costo de recursos por categoría",
             )
             st.plotly_chart(figure_style(fig), use_container_width=True)
     with right:
         if budget_totals.empty:
             st.info("No hay partidas con total para el gráfico.")
-            pareto_fig = px.bar(title="Pareto de partidas")
+            pareto_fig = px.bar(
+                title="Pareto de partidas",
+                color_discrete_sequence=PLOTLY_SEQUENCE,
+            )
         else:
             top = budget_totals.nlargest(15, "Total").sort_values("Total", ascending=False).copy()
             top["Acumulado (%)"] = top["Total"].cumsum() / max(top["Total"].sum(), 1) * 100
@@ -1153,7 +1247,7 @@ with tabs[0]:
                 x="Partida",
                 y="Total",
                 title="15 partidas de mayor costo",
-                color_discrete_sequence=[PALETTE["navy_light"]],
+                color_discrete_sequence=PLOTLY_SEQUENCE,
                 hover_data=["Designación"],
             )
             pareto_fig.add_scatter(
@@ -1162,7 +1256,7 @@ with tabs[0]:
                 name="Acumulado (%)",
                 yaxis="y2",
                 mode="lines+markers",
-                line=dict(color=PALETTE["orange"], width=3),
+                line=dict(color=PALETTE["steel"], width=3),
             )
             pareto_fig.update_layout(
                 yaxis2=dict(overlaying="y", side="right", range=[0, 105], ticksuffix="%")
@@ -1264,7 +1358,7 @@ with tabs[2]:
             )
             category_bar = px.bar(
                 by_category, x="Categoría", y="Costo calculado",
-                color="Categoría", color_discrete_map=CATEGORY_COLORS,
+                color="Categoría", color_discrete_sequence=PLOTLY_SEQUENCE,
                 title="Costo estimado por categoría",
             )
             st.plotly_chart(figure_style(category_bar), use_container_width=True)
@@ -1282,7 +1376,7 @@ with tabs[2]:
             resource_pareto = px.bar(
                 top_resources, x="Recurso", y="Costo calculado",
                 title="Pareto de recursos por costo",
-                color_discrete_sequence=[PALETTE["navy_light"]],
+                color_discrete_sequence=PLOTLY_SEQUENCE,
             )
             resource_pareto.add_scatter(
                 x=top_resources["Recurso"],
@@ -1290,7 +1384,7 @@ with tabs[2]:
                 name="Acumulado (%)",
                 yaxis="y2",
                 mode="lines+markers",
-                line=dict(color=PALETTE["orange"], width=3),
+                line=dict(color=PALETTE["steel"], width=3),
             )
             resource_pareto.update_layout(
                 yaxis2=dict(overlaying="y", side="right", range=[0, 105], ticksuffix="%")
@@ -1366,7 +1460,7 @@ with tabs[4]:
         values="Costo calculado",
         hole=.58,
         color="Categoría",
-        color_discrete_map=CATEGORY_COLORS,
+        color_discrete_sequence=PLOTLY_SEQUENCE,
         title="Costo de recursos por categoría",
     )
     report_pareto_df = budget_df[
@@ -1381,7 +1475,7 @@ with tabs[4]:
         y="Total",
         title="Partidas de mayor costo",
         hover_data=["Designación"],
-        color_discrete_sequence=[PALETTE["navy_light"]],
+        color_discrete_sequence=PLOTLY_SEQUENCE,
     )
     if not report_pareto_df.empty:
         report_pareto_df["Acumulado (%)"] = (
@@ -1394,7 +1488,7 @@ with tabs[4]:
             name="Acumulado (%)",
             yaxis="y2",
             mode="lines+markers",
-            line=dict(color=PALETTE["orange"], width=3),
+            line=dict(color=PALETTE["steel"], width=3),
         )
         report_pareto_fig.update_layout(
             yaxis2=dict(overlaying="y", side="right", range=[0, 105], ticksuffix="%")
