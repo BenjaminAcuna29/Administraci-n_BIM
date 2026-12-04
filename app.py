@@ -156,6 +156,58 @@ st.markdown(
     [data-testid^="stAlertContent"] * {
         color: #293241 !important;
     }
+    main [data-testid="stWidgetLabel"],
+    main [data-testid="stWidgetLabel"] * {
+        color: #3D5A80 !important;
+        opacity: 1 !important;
+    }
+    [data-testid="stTextInput"] input,
+    [data-testid="stNumberInput"] input,
+    [data-testid="stTextArea"] textarea,
+    [data-testid="stMultiSelect"] [data-baseweb="select"] > div,
+    [data-testid="stSelectbox"] [data-baseweb="select"] > div,
+    main [data-testid="stMultiSelect"] [role="group"],
+    main [data-testid="stSelectbox"] [role="combobox"],
+    main [data-testid="stSelectbox"] [role="group"] {
+        background-color: #E0FBFC !important;
+        color: #293241 !important;
+        border-color: #98C1D9 !important;
+    }
+    [data-testid="stTextInput"] input::placeholder {
+        color: #3D5A80 !important;
+        opacity: 1 !important;
+    }
+    main [data-testid="stMultiSelect"] input::placeholder {
+        color: #3D5A80 !important;
+        opacity: 1 !important;
+    }
+    [data-testid="stMultiSelect"] [data-baseweb="select"] *,
+    [data-testid="stSelectbox"] [data-baseweb="select"] *,
+    main [data-testid="stMultiSelect"] [role="group"] * {
+        color: #293241 !important;
+    }
+    [data-testid="stMultiSelect"] [data-baseweb="tag"] {
+        background-color: #98C1D9 !important;
+        border-color: #98C1D9 !important;
+    }
+    [data-testid="stMultiSelect"] [data-baseweb="tag"] * {
+        color: #293241 !important;
+    }
+    main [data-testid="stMultiSelect"] [data-tag] {
+        background-color: #98C1D9 !important;
+        border-color: #98C1D9 !important;
+    }
+    main [data-testid="stMultiSelect"] [data-tag] * {
+        color: #293241 !important;
+    }
+    [data-testid="stDownloadButton"] button {
+        background: #E0FBFC !important;
+        border: 1px solid #3D5A80 !important;
+        color: #293241 !important;
+    }
+    [data-testid="stDownloadButton"] button:hover {
+        background: #98C1D9 !important;
+    }
     h1, h2, h3 { color: #3D5A80; }
     .hero { background: linear-gradient(110deg,#293241,#3D5A80); color: #FFFFFF;
         padding: 24px 28px; border-radius: 16px; margin-bottom: 18px; }
