@@ -51,6 +51,8 @@ PLOTLY_SEQUENCE = [
     PALETTE["graphite"],
     PALETTE["ice"],
 ]
+DEFAULT_CONSTRUCTION_AREA_M2 = 293.20
+DEFAULT_OVERHEAD = 187_929_270.00
 DEFAULT_IFC_PATHS = (
     Path(__file__).parent / "PXU_CCPDRZ_FEDERADO_MOD_007_T.ifc",
     Path(__file__).parent
@@ -105,23 +107,40 @@ st.markdown(
     [data-testid="stSidebar"] [data-testid="stFileUploaderDropzone"] button * {
         color: #293241 !important;
     }
-    [data-testid="stMetric"] {
+    .kpi-card {
         background: #E0FBFC;
         border: 1px solid #3D5A80;
         border-left: 4px solid #EE6C4D;
         border-radius: 12px;
         padding: 16px 18px;
         box-shadow: 0 3px 12px rgba(41,50,65,.08);
+        height: 100%;
+        min-width: 0;
+        cursor: help;
+        transition: box-shadow .15s ease, transform .15s ease;
     }
-    [data-testid="stMetricLabel"],
-    [data-testid="stMetricLabel"] *,
-    [data-testid="stMetricValue"],
-    [data-testid="stMetricDelta"] {
-        color: #293241 !important;
-        opacity: 1 !important;
+    .kpi-card:hover, .kpi-card:focus {
+        box-shadow: 0 5px 16px rgba(41,50,65,.16);
+        transform: translateY(-1px);
     }
-    [data-testid="stMetricLabel"] {
+    .kpi-card:focus {
+        outline: 2px solid #3D5A80;
+        outline-offset: 2px;
+    }
+    .kpi-label {
+        color: #293241;
         font-weight: 600;
+        font-size: 0.875rem;
+    }
+    .kpi-value {
+        display: block;
+        color: #293241;
+        font-size: clamp(1.4rem, 2vw, 2rem);
+        line-height: 1.25;
+        margin-top: 8px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
     }
     [data-testid="stTabs"] [data-testid="stTab"] {
         color: #3D5A80 !important;
@@ -1332,19 +1351,19 @@ with st.sidebar:
     construction_area = st.number_input(
         "Superficie construida validada (m²)",
         min_value=0.0,
-        value=0.0,
+        value=DEFAULT_CONSTRUCTION_AREA_M2,
         step=10.0,
-        help="Ingrese la superficie total del proyecto según antecedente validado. "
+        key="construction_area_m2",
+        help="Valor inicial: 293,20 m². Ajuste según la superficie total validada del proyecto. "
         "No se infiere sumando partidas en m².",
     )
-    detected_overhead = parsed["overhead"]
     overhead = st.number_input(
         "Gastos generales ($)",
         min_value=0.0,
-        value=float(detected_overhead or 0),
+        value=DEFAULT_OVERHEAD,
         step=100000.0,
-        help="Se precarga solo cuando se detecta un total legible en la hoja de gastos generales. "
-        "Ajuste o ingrese el valor validado.",
+        key="overhead_amount",
+        help="Valor inicial configurado para este presupuesto. Ajuste si cambia el monto validado.",
     )
     st.caption("El factor de pérdida se aplica directamente, como en las fórmulas del APU.")
 
@@ -1364,16 +1383,34 @@ st.caption(
 )
 
 metric_cols = st.columns(5)
-metric_cols[0].metric("Partidas con monto", f"{len(line_items):,}")
-metric_cols[1].metric("Costo directo", fmt_money(budget_total))
-metric_cols[2].metric("Gastos generales", fmt_money(overhead))
-metric_cols[3].metric("Presupuesto total", fmt_money(total_project))
-metric_cols[4].metric("Costo por m²", fmt_money(cost_per_m2))
+metrics = (
+    ("Partidas con monto", f"{len(line_items):,}"),
+    ("Costo directo", fmt_money(budget_total)),
+    ("Gastos generales", fmt_money(overhead)),
+    ("Presupuesto total", fmt_money(total_project)),
+    ("Costo por m²", fmt_money(cost_per_m2)),
+)
+for column, (label, value) in zip(metric_cols, metrics):
+    tooltip = escape_html(f"{label}: {value}")
+    with column:
+        st.markdown(
+            f'<div class="kpi-card" title="{tooltip}" aria-label="{tooltip}" '
+            f'role="group" tabindex="0"><span class="kpi-label">'
+            f'{escape_html(label)}</span><strong class="kpi-value">'
+            f'{escape_html(value)}</strong></div>',
+            unsafe_allow_html=True,
+        )
 
 if parsed["overhead"] is None:
-    st.info("No se detectó un total inequívoco de gastos generales; se muestra $0 hasta ingresar el valor validado.")
+    st.info(
+        "No se detectó un total inequívoco de gastos generales en el libro. "
+        "Se precarga el valor configurado para este presupuesto; puedes ajustarlo en la barra lateral."
+    )
 elif parsed["overhead_source"]:
-    st.caption(f"Gastos generales detectados en: {parsed['overhead_source']}.")
+    st.caption(
+        f"El libro contiene datos de gastos generales en: {parsed['overhead_source']}. "
+        "Verifica el valor inicial configurado en la barra lateral."
+    )
 
 tabs = st.tabs(["Resumen", "Partidas", "Recursos", "Validaciones", "Exportar", "Visor BIM 3D"])
 

@@ -20,9 +20,10 @@ La aplicación abre el libro `.xlsx` presente junto a `app.py` si no se carga ot
 - Detecta hojas de presupuesto, catálogos y APU a partir de sus encabezados y códigos.
 - Vincula partidas con APU por código exacto; no completa vínculos por semejanza.
 - Calcula la demanda estimada como `cantidad de partida × rendimiento APU × factor de pérdida`, de acuerdo con las fórmulas del libro (por ejemplo, `H13 = G13 * F13 * D13`).
-- Mantiene los totales separados por unidad, y exige ingresar una superficie total construida validada para calcular el costo por m².
-- Cuando no detecta un total inequívoco de gastos generales, solicita que el usuario ingrese el monto validado.
+- Mantiene los totales separados por unidad y precarga como valores editables una superficie de `293,20 m²` y gastos generales de `$187.929.270,00` para calcular el costo por m².
+- Permite ajustar la superficie y los gastos generales desde la barra lateral si cambian los valores validados para el proyecto.
 - Muestra alertas de fórmulas, datos faltantes, duplicidad de códigos y diferencias entre presupuesto, APU y catálogos.
+- Los indicadores resumen muestran el valor completo al pasar el cursor sobre cada tarjeta, aunque la cifra visible se recorte por el ancho disponible.
 - Presenta las tablas con encabezados de alto contraste y filas alternadas; permite buscar y descargar cada tabla como CSV.
 - Carga automáticamente `PXU_CCPDRZ_FEDERADO_MOD_007_T.ifc` desde la raíz del repositorio (o desde `ifc_viewer/COORDINADO/` como alternativa); también permite reemplazarlo desde el panel lateral, navegarlo en 3D y vincular elementos con partidas. Al guardar una asignación, descarga una copia IFC con el parámetro `Pset_Presupuesto.Codigo_Partida`.
 - Lee cantidades Qto_* en unidades SI y, si faltan, calcula bajo demanda el área superficial total y el volumen geométrico del elemento seleccionado.
