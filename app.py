@@ -906,6 +906,12 @@ def figure_style(fig, height: int = 360):
         font=dict(color=PALETTE["graphite"], family="Arial"),
         title_font_color=PALETTE["steel"],
         legend_title_text="",
+        legend=dict(
+            font=dict(color=PALETTE["graphite"], family="Arial", size=12),
+            bgcolor=PALETTE["white"],
+            bordercolor=PALETTE["sky"],
+            borderwidth=1,
+        ),
     )
     fig.update_xaxes(
         gridcolor=PALETTE["sky"],
@@ -1497,11 +1503,19 @@ with tabs[2]:
                 .sum().sort_values("Costo calculado", ascending=False)
             )
             category_bar = px.bar(
-                by_category, x="Categoría", y="Costo calculado",
+                by_category,
+                x="Costo calculado",
+                y="Categoría",
+                orientation="h",
                 color="Categoría", color_discrete_sequence=PLOTLY_SEQUENCE,
-                title="Costo estimado por categoría",
+                title="Costo por categoría",
             )
-            st.plotly_chart(figure_style(category_bar), use_container_width=True)
+            category_bar.update_layout(showlegend=False)
+            category_bar.update_yaxes(autorange="reversed", title_text="")
+            category_bar.update_xaxes(tickangle=0, title_text="Costo calculado")
+            st.plotly_chart(
+                figure_style(category_bar, height=480), use_container_width=True
+            )
         with pareto_col:
             by_resource = (
                 resource_view.groupby(["Recurso", "Unidad recurso"], as_index=False)
@@ -1512,24 +1526,67 @@ with tabs[2]:
                 by_resource["Costo calculado"].cumsum()
                 / max(by_resource["Costo calculado"].sum(), 1) * 100
             )
-            top_resources = by_resource.head(15)
+            top_resources = by_resource.head(15).copy()
+            top_resources["Etiqueta"] = [
+                f"{index}. {name[:18].rstrip()}{'…' if len(name) > 18 else ''}"
+                for index, name in enumerate(top_resources["Recurso"].astype(str), 1)
+            ]
             resource_pareto = px.bar(
-                top_resources, x="Recurso", y="Costo calculado",
-                title="Pareto de recursos por costo",
+                top_resources,
+                x="Costo calculado",
+                y="Etiqueta",
+                orientation="h",
+                title="Pareto de recursos",
                 color_discrete_sequence=PLOTLY_SEQUENCE,
+                hover_data={
+                    "Recurso": True,
+                    "Unidad recurso": True,
+                    "Acumulado (%)": ":.1f",
+                    "Etiqueta": False,
+                },
             )
             resource_pareto.add_scatter(
-                x=top_resources["Recurso"],
-                y=top_resources["Acumulado (%)"],
-                name="Acumulado (%)",
-                yaxis="y2",
+                x=top_resources["Acumulado (%)"],
+                y=top_resources["Etiqueta"],
+                xaxis="x2",
                 mode="lines+markers",
-                line=dict(color=PALETTE["steel"], width=3),
+                line=dict(color=PALETTE["coral"], width=3),
+                marker=dict(color=PALETTE["coral"], size=7),
+                showlegend=False,
+                customdata=top_resources[["Recurso", "Unidad recurso"]],
+                hovertemplate=(
+                    "%{customdata[0]} (%{customdata[1]})"
+                    "<br>Acumulado: %{x:.1f}%<extra></extra>"
+                ),
             )
+            resource_pareto = figure_style(resource_pareto, height=480)
             resource_pareto.update_layout(
-                yaxis2=dict(overlaying="y", side="right", range=[0, 105], ticksuffix="%")
+                xaxis2=dict(
+                    overlaying="x",
+                    side="top",
+                    range=[0, 100],
+                    tickvals=[0, 50, 100],
+                    ticksuffix="%",
+                    tickangle=0,
+                    tickfont=dict(color=PALETTE["graphite"], size=10),
+                    title=dict(
+                        text="Acumulado (%)",
+                        font=dict(color=PALETTE["graphite"], size=11),
+                    ),
+                    showgrid=False,
+                ),
+                showlegend=False,
+                margin=dict(l=145, r=16, t=68, b=48),
             )
-            st.plotly_chart(figure_style(resource_pareto), use_container_width=True)
+            resource_pareto.update_yaxes(
+                autorange="reversed",
+                title_text="",
+                tickfont=dict(color=PALETTE["graphite"], size=11),
+            )
+            resource_pareto.update_xaxes(tickangle=0)
+            st.plotly_chart(
+                resource_pareto, use_container_width=True
+            )
 
         unit_totals = (
             resource_view.groupby(["Categoría", "Recurso", "Unidad recurso"], as_index=False)
