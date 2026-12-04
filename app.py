@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import io
+import base64
+import hashlib
 from html import escape as escape_html
 import re
 import unicodedata
@@ -14,6 +16,17 @@ import pandas as pd
 import plotly.express as px
 import plotly.io as pio
 import streamlit as st
+import streamlit.components.v1 as components
+
+try:
+    import ifcopenshell
+    import ifcopenshell.api
+    import ifcopenshell.geom
+    import ifcopenshell.util.element
+    import ifcopenshell.util.shape
+    import ifcopenshell.util.unit
+except ImportError:
+    ifcopenshell = None
 
 
 st.set_page_config(
@@ -719,6 +732,133 @@ def create_excel(data: dict[str, Any], budget_view: pd.DataFrame, resource_view:
     return output.getvalue()
 
 
+@st.cache_resource(show_spinner="Leyendo propiedades y cantidades del modelo IFC...")
+def load_ifc_model(raw: bytes) -> tuple[Any, list[dict[str, Any]]]:
+    if ifcopenshell is None:
+        raise RuntimeError(
+            "IfcOpenShell no está instalado. Instale las dependencias de requirements.txt."
+        )
+
+    model = ifcopenshell.file.from_string(raw.decode("utf-8-sig"))
+    elements = []
+    length_scale = ifcopenshell.util.unit.calculate_unit_scale(model)
+    area_keys = ("netsidearea", "netfloorarea", "netarea", "grossarea", "area")
+    volume_keys = ("netvolume", "grossvolume", "volume")
+    code_keys = {"codigo partida", "codigo de partida", "assembly code"}
+
+    for element in model.by_type("IfcElement"):
+        global_id = getattr(element, "GlobalId", None)
+        if not global_id:
+            continue
+
+        property_sets = ifcopenshell.util.element.get_psets(element)
+        quantities = ifcopenshell.util.element.get_psets(element, qtos_only=True)
+        item_code = ""
+        for property_set in property_sets.values():
+            for key, value in property_set.items():
+                if norm(key) in code_keys and value:
+                    item_code = code_text(value)
+                    break
+            if item_code:
+                break
+
+        flat_quantities = {
+            norm(key): value
+            for quantity_set in quantities.values()
+            for key, value in quantity_set.items()
+            if key != "id" and isinstance(value, (int, float))
+        }
+        area = next(
+            (flat_quantities[key] for key in area_keys if key in flat_quantities),
+            None,
+        )
+        volume = next(
+            (flat_quantities[key] for key in volume_keys if key in flat_quantities),
+            None,
+        )
+        if area is not None:
+            area *= length_scale**2
+        if volume is not None:
+            volume *= length_scale**3
+        elements.append(
+            {
+                "expressID": element.id(),
+                "globalId": str(global_id),
+                "name": cell_text(getattr(element, "Name", None)) or "Sin nombre",
+                "category": element.is_a(),
+                "code": item_code,
+                "area": area,
+                "volume": volume,
+            }
+        )
+
+    return model, elements
+
+
+def assign_ifc_item_code(
+    raw: bytes, global_id: str, item_code: str
+) -> bytes:
+    if ifcopenshell is None:
+        raise RuntimeError("IfcOpenShell no está instalado.")
+
+    editable_model = ifcopenshell.file.from_string(raw.decode("utf-8-sig"))
+    element = editable_model.by_guid(global_id)
+    if element is None:
+        raise ValueError(f"No se encontró el elemento IFC {global_id}.")
+
+    existing_pset = ifcopenshell.util.element.get_psets(element).get(
+        "Pset_Presupuesto"
+    )
+    existing_pset_id = existing_pset.get("id") if existing_pset else None
+    pset_entity = (
+        editable_model.by_id(existing_pset_id)
+        if existing_pset_id is not None
+        else None
+    )
+
+    if pset_entity is None:
+        pset_entity = ifcopenshell.api.run(
+            "pset.add_pset",
+            editable_model,
+            product=element,
+            name="Pset_Presupuesto",
+        )
+    ifcopenshell.api.run(
+        "pset.edit_pset",
+        editable_model,
+        pset=pset_entity,
+        properties={"Codigo_Partida": item_code},
+    )
+    return editable_model.to_string().encode("utf-8")
+
+
+@st.cache_data(show_spinner="Calculando dimensiones geométricas del elemento IFC...")
+def calculate_ifc_dimensions(raw: bytes, global_id: str) -> tuple[float, float]:
+    model, _ = load_ifc_model(raw)
+    element = model.by_guid(global_id)
+    if element is None:
+        raise ValueError(f"No se encontró el elemento IFC {global_id}.")
+
+    settings = ifcopenshell.geom.settings()
+    settings.set(settings.USE_WORLD_COORDS, True)
+    shape = ifcopenshell.geom.create_shape(settings, element)
+    return (
+        float(ifcopenshell.util.shape.get_area(shape.geometry)),
+        float(ifcopenshell.util.shape.get_volume(shape.geometry)),
+    )
+
+
+@st.cache_data(show_spinner=False)
+def encode_ifc_for_viewer(raw: bytes) -> str:
+    return base64.b64encode(raw).decode("ascii")
+
+
+ifc_viewer_component = components.declare_component(
+    "ifc_three_viewer",
+    path=str(Path(__file__).parent / "ifc_viewer"),
+)
+
+
 def create_html_report(
     project: str,
     budget_total: float,
@@ -779,6 +919,7 @@ st.markdown(
 with st.sidebar:
     st.header("Fuente de datos")
     upload = st.file_uploader("Cargar presupuesto Excel", type=["xlsx", "xlsm"])
+    ifc_upload = st.file_uploader("Cargar modelo BIM IFC", type=["ifc"])
     default_files = sorted(
         path for path in Path(__file__).parent.glob("*.xlsx")
         if not path.name.startswith("~$")
@@ -935,7 +1076,7 @@ if parsed["overhead"] is None:
 elif parsed["overhead_source"]:
     st.caption(f"Gastos generales detectados en: {parsed['overhead_source']}.")
 
-tabs = st.tabs(["Resumen", "Partidas", "Recursos", "Validaciones", "Exportar"])
+tabs = st.tabs(["Resumen", "Partidas", "Recursos", "Validaciones", "Exportar", "Visor BIM 3D"])
 
 with tabs[0]:
     budget_totals = budget_df.dropna(subset=["Total"]).copy()
@@ -1253,6 +1394,216 @@ with tabs[4]:
         "El HTML incorpora gráficos Plotly interactivos. La librería Plotly se carga desde CDN "
         "al abrir el reporte; requiere conexión a internet para mostrar los gráficos."
     )
+
+with tabs[5]:
+    st.subheader("Visor BIM 3D interactivo")
+    if ifc_upload is None:
+        st.info("Carga un archivo IFC desde la barra lateral para visualizar y vincular sus elementos.")
+    elif ifcopenshell is None:
+        st.error(
+            "No está disponible IfcOpenShell. Instala las dependencias con "
+            "`python -m pip install -r requirements.txt` y reinicia la aplicación."
+        )
+    else:
+        ifc_bytes = ifc_upload.getvalue()
+        ifc_fingerprint = hashlib.sha256(ifc_bytes).hexdigest()
+        if st.session_state.get("ifc_fingerprint") != ifc_fingerprint:
+            st.session_state["ifc_fingerprint"] = ifc_fingerprint
+            st.session_state.pop("ifc_export_bytes", None)
+            st.session_state.pop("ifc_export_name", None)
+            st.session_state.pop("ifc_selected_gid", None)
+            st.session_state["ifc_assigned_codes"] = {}
+
+        try:
+            ifc_model, ifc_elements = load_ifc_model(ifc_bytes)
+        except Exception as exc:
+            st.error(f"No fue posible leer el modelo IFC: {exc}")
+        else:
+            if not ifc_elements:
+                st.warning("El modelo no contiene elementos IFC con GlobalId.")
+            else:
+                element_by_gid = {
+                    element["globalId"]: element for element in ifc_elements
+                }
+                selection = ifc_viewer_component(
+                    ifc_base64=encode_ifc_for_viewer(ifc_bytes),
+                    elements=ifc_elements,
+                    fingerprint=ifc_fingerprint,
+                    selected_global_id=st.session_state.get("ifc_selected_gid", ""),
+                    key=f"ifc_viewer_{ifc_fingerprint}",
+                    default=None,
+                )
+                if isinstance(selection, dict):
+                    clicked_global_id = selection.get("globalId")
+                    if clicked_global_id in element_by_gid:
+                        st.session_state["ifc_selected_gid"] = clicked_global_id
+
+                current_global_id = st.session_state.get("ifc_selected_gid", "")
+                if current_global_id not in element_by_gid:
+                    st.session_state["ifc_selected_gid"] = ""
+                selected_global_id = st.selectbox(
+                    "Seleccionar elemento (GlobalId · nombre)",
+                    options=[""] + list(element_by_gid),
+                    format_func=lambda global_id: (
+                        "Selecciona un elemento"
+                        if not global_id
+                        else f"{global_id} · {element_by_gid[global_id]['name']}"
+                    ),
+                    key="ifc_selected_gid",
+                )
+                st.caption(
+                    f"Modelo: **{ifc_upload.name}** · "
+                    f"Elementos IFC disponibles: **{len(ifc_elements):,}**"
+                )
+                st.caption(
+                    "Usa el ratón para orbitar y acercar/alejar. Haz clic sobre un elemento "
+                    "para seleccionarlo; el elemento seleccionado se resalta en naranja."
+                )
+
+                if selected_global_id:
+                    selected_element = element_by_gid[selected_global_id]
+                    assigned_code = st.session_state.get(
+                        "ifc_assigned_codes", {}
+                    ).get(selected_global_id, selected_element["code"])
+
+                    if not assigned_code:
+                        partidas = {
+                            f"{item['code']} - {item['description']}": item["code"]
+                            for item in budget_records
+                            if item["code"]
+                        }
+                        if partidas:
+                            chosen_partida = st.selectbox(
+                                "Partida del presupuesto",
+                                options=list(partidas),
+                                key="ifc_item_assignment",
+                            )
+                            if st.button(
+                                "Asignar Partida y Guardar en IFC",
+                                type="primary",
+                                key="assign_ifc_item",
+                            ):
+                                try:
+                                    updated_ifc = assign_ifc_item_code(
+                                        st.session_state.get(
+                                            "ifc_export_bytes", ifc_bytes
+                                        ),
+                                        selected_global_id,
+                                        partidas[chosen_partida],
+                                    )
+                                except Exception as exc:
+                                    st.error(f"No fue posible guardar el código en el IFC: {exc}")
+                                else:
+                                    st.session_state["ifc_export_bytes"] = updated_ifc
+                                    st.session_state["ifc_export_name"] = (
+                                        f"{Path(ifc_upload.name).stem}_presupuesto.ifc"
+                                    )
+                                    st.session_state["ifc_assigned_codes"][
+                                        selected_global_id
+                                    ] = partidas[chosen_partida]
+                                    st.rerun()
+                        else:
+                            st.warning("No hay partidas codificadas en el Excel para asignar.")
+                    else:
+                        part = budget_by_code.get(assigned_code)
+                        area = selected_element["area"]
+                        volume = selected_element["volume"]
+                        if area is None or volume is None:
+                            try:
+                                geometric_area, geometric_volume = calculate_ifc_dimensions(
+                                    ifc_bytes, selected_global_id
+                                )
+                            except Exception as exc:
+                                st.warning(
+                                    f"No fue posible calcular las dimensiones geométricas: {exc}"
+                                )
+                            else:
+                                area = area if area is not None else geometric_area
+                                volume = volume if volume is not None else geometric_volume
+                        st.markdown("#### Ficha del elemento y partida")
+                        ficha = {
+                            "GlobalId": selected_global_id,
+                            "Código de partida": assigned_code,
+                            "Nombre de partida": (
+                                part["description"] if part else "No encontrada en el presupuesto"
+                            ),
+                            "Categoría IFC": selected_element["category"],
+                            "Superficie (m²)": area,
+                            "Volumen (m³)": volume,
+                            "Precio unitario": part["unit_price"] if part else None,
+                        }
+                        st.dataframe(
+                            pd.DataFrame([ficha]),
+                            hide_index=True,
+                            use_container_width=True,
+                            column_config={
+                                "Precio unitario": st.column_config.NumberColumn(
+                                    format="$ %.0f"
+                                ),
+                                "Superficie (m²)": st.column_config.NumberColumn(
+                                    format="%.3f"
+                                ),
+                                "Volumen (m³)": st.column_config.NumberColumn(
+                                    format="%.3f"
+                                ),
+                            },
+                        )
+                        st.caption(
+                            "Se priorizan cantidades Qto_* del IFC; si faltan, se calcula "
+                            "el área superficial total y el volumen geométrico del elemento."
+                        )
+                        apu_resources = resource_df[
+                            resource_df["Partida"] == assigned_code
+                        ].copy()
+                        st.markdown("#### Recursos APU vinculados")
+                        if apu_resources.empty:
+                            st.info(
+                                "No hay recursos APU con líneas de cantidad vinculadas a esta partida."
+                            )
+                        else:
+                            st.dataframe(
+                                apu_resources[
+                                    [
+                                        "Categoría",
+                                        "Código recurso",
+                                        "Recurso",
+                                        "Unidad recurso",
+                                        "Rendimiento",
+                                        "Factor pérdida",
+                                        "Cantidad recurso",
+                                        "Costo unitario",
+                                        "Costo calculado",
+                                    ]
+                                ],
+                                hide_index=True,
+                                use_container_width=True,
+                                column_config={
+                                    "Rendimiento": st.column_config.NumberColumn(
+                                        format="%.6f"
+                                    ),
+                                    "Factor pérdida": st.column_config.NumberColumn(
+                                        format="%.4f"
+                                    ),
+                                    "Cantidad recurso": st.column_config.NumberColumn(
+                                        format="%.4f"
+                                    ),
+                                    "Costo unitario": st.column_config.NumberColumn(
+                                        format="$ %.0f"
+                                    ),
+                                    "Costo calculado": st.column_config.NumberColumn(
+                                        format="$ %.0f"
+                                    ),
+                                },
+                            )
+
+                if st.session_state.get("ifc_export_bytes"):
+                    st.download_button(
+                        "Descargar IFC modificado",
+                        data=st.session_state["ifc_export_bytes"],
+                        file_name=st.session_state["ifc_export_name"],
+                        mime="application/x-step",
+                        key="download_modified_ifc",
+                    )
 
 st.divider()
 st.caption(

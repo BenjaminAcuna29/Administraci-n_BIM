@@ -23,5 +23,8 @@ La aplicación abre el libro `.xlsx` presente junto a `app.py` si no se carga ot
 - Mantiene los totales separados por unidad, y exige ingresar una superficie total construida validada para calcular el costo por m².
 - Cuando no detecta un total inequívoco de gastos generales, solicita que el usuario ingrese el monto validado.
 - Muestra alertas de fórmulas, datos faltantes, duplicidad de códigos y diferencias entre presupuesto, APU y catálogos.
+- Permite cargar un modelo IFC, navegarlo en 3D y vincular elementos con partidas del presupuesto. Al guardar una asignación, descarga una copia IFC con el parámetro `Pset_Presupuesto.Codigo_Partida`.
+- Lee cantidades Qto_* en unidades SI y, si faltan, calcula bajo demanda el área superficial total y el volumen geométrico del elemento seleccionado.
+- El visor usa WebIFC y Three.js desde CDN; necesita conexión a internet para cargar sus módulos y el archivo WASM.
 
 Los resultados son una herramienta de revisión y deben contrastarse con el libro fuente antes de usarlos para compras, pagos o decisiones contractuales.
