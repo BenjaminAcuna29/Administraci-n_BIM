@@ -64,6 +64,34 @@ st.markdown(
         background: #FFFFFF; border: 1px solid #E1E7EF; border-radius: 12px;
         padding: 16px 18px; box-shadow: 0 3px 12px rgba(18,37,63,.05);
     }
+    [data-testid="stMetricLabel"],
+    [data-testid="stMetricLabel"] *,
+    [data-testid="stMetricValue"],
+    [data-testid="stMetricDelta"] {
+        color: #12253F !important;
+        opacity: 1 !important;
+    }
+    [data-testid="stMetricLabel"] {
+        font-weight: 600;
+    }
+    [data-testid="stTabs"] [data-testid="stTab"] {
+        color: #42536A !important;
+        background: #E4EBF3 !important;
+        border-radius: 8px 8px 0 0;
+        font-weight: 600;
+        margin-right: 4px;
+    }
+    [data-testid="stTabs"] [data-testid="stTab"] * {
+        color: #42536A !important;
+    }
+    [data-testid="stTabs"] [data-testid="stTab"][aria-selected="true"] {
+        color: #FFFFFF !important;
+        background: #203B5D !important;
+        box-shadow: inset 0 -3px 0 #F28C28;
+    }
+    [data-testid="stTabs"] [data-testid="stTab"][aria-selected="true"] * {
+        color: #FFFFFF !important;
+    }
     h1, h2, h3 { color: #12253F; }
     .hero { background: linear-gradient(110deg,#12253F,#203B5D); color: white;
         padding: 24px 28px; border-radius: 16px; margin-bottom: 18px; }
