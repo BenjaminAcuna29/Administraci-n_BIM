@@ -163,6 +163,48 @@ st.markdown(
     .hero p { color: #E0FBFC; margin: 7px 0 0; }
     .note { border-left: 4px solid #EE6C4D; padding: 10px 14px;
         background: #E0FBFC; border-radius: 4px; color: #293241; }
+    .corporate-table-wrap {
+        width: 100%;
+        max-height: 460px;
+        overflow: auto;
+        border: 1px solid #98C1D9;
+        border-radius: 8px;
+        background: #FFFFFF;
+        margin: 4px 0 16px;
+    }
+    .corporate-table-wrap table.corporate-dataframe {
+        width: max-content;
+        min-width: 100%;
+        border-collapse: separate;
+        border-spacing: 0;
+        color: #293241;
+        font-size: 0.9rem;
+    }
+    .corporate-table-wrap thead th {
+        position: sticky;
+        top: 0;
+        z-index: 2;
+        background: #3D5A80 !important;
+        color: #FFFFFF !important;
+        font-weight: 700;
+        text-align: left;
+        white-space: nowrap;
+        padding: 10px 12px;
+        border-bottom: 2px solid #98C1D9;
+    }
+    .corporate-table-wrap tbody td {
+        background: #FFFFFF;
+        color: #293241;
+        white-space: nowrap;
+        padding: 9px 12px;
+        border-bottom: 1px solid #98C1D9;
+    }
+    .corporate-table-wrap tbody tr:nth-child(even) td {
+        background: #E0FBFC;
+    }
+    .corporate-table-wrap tbody tr:hover td {
+        background: #98C1D9;
+    }
     </style>
     """,
     unsafe_allow_html=True,
@@ -834,6 +876,53 @@ def figure_style(fig, height: int = 360):
     return fig
 
 
+def render_styled_table(
+    data: pd.DataFrame,
+    key: str,
+    formatters: dict[str, Any] | None = None,
+) -> None:
+    search_col, download_col = st.columns([5, 1])
+    with search_col:
+        query = st.text_input(
+            "Buscar filas",
+            key=f"table_search_{key}",
+            placeholder="Buscar en esta tabla",
+            label_visibility="collapsed",
+        ).strip()
+
+    displayed = data
+    if query:
+        searchable = data.fillna("").astype(str)
+        matches = searchable.apply(
+            lambda column: column.str.contains(re.escape(query), case=False, na=False)
+        ).any(axis=1)
+        displayed = data.loc[matches]
+
+    with download_col:
+        st.download_button(
+            "CSV",
+            data=displayed.to_csv(index=False).encode("utf-8-sig"),
+            file_name=f"{key}.csv",
+            mime="text/csv",
+            key=f"table_download_{key}",
+            help="Descargar esta tabla como CSV",
+            use_container_width=True,
+        )
+
+    table_html = displayed.to_html(
+        index=False,
+        border=0,
+        classes="corporate-dataframe",
+        escape=True,
+        na_rep="—",
+        formatters=formatters,
+    )
+    st.markdown(
+        f'<div class="corporate-table-wrap">{table_html}</div>',
+        unsafe_allow_html=True,
+    )
+
+
 def create_excel(data: dict[str, Any], budget_view: pd.DataFrame, resource_view: pd.DataFrame, issues: pd.DataFrame) -> bytes:
     output = io.BytesIO()
     with pd.ExcelWriter(output, engine="openpyxl") as writer:
@@ -1284,7 +1373,7 @@ with tabs[0]:
                  "m3": "Volumen (m³)", "m³": "Volumen (m³)", "m 3": "Volumen (m³)"}
             )
             magnitudes = quantity_df.groupby("Magnitud", as_index=False)["Cantidad"].sum()
-            st.dataframe(magnitudes, hide_index=True, use_container_width=True)
+            render_styled_table(magnitudes, key="cantidades_ifc")
             st.caption(
                 "Totales agrupados solo dentro de la misma unidad. Son cubicaciones de partidas, "
                 "no la superficie total construida del proyecto."
@@ -1307,14 +1396,13 @@ with tabs[1]:
             view = view[view["Unidad"].isin(chosen_units)]
         if chosen_status:
             view = view[view["Vinculación APU"].isin(chosen_status)]
-        st.dataframe(
+        render_styled_table(
             view,
-            hide_index=True,
-            use_container_width=True,
-            column_config={
-                "Cantidad": st.column_config.NumberColumn(format="%.3f"),
-                "Valor unitario": st.column_config.NumberColumn(format="$ %.0f"),
-                "Total": st.column_config.NumberColumn(format="$ %.0f"),
+            key="partidas",
+            formatters={
+                "Cantidad": lambda value: fmt_number(number(value), 3),
+                "Valor unitario": lambda value: fmt_money(number(value)),
+                "Total": lambda value: fmt_money(number(value)),
             },
         )
 
@@ -1396,20 +1484,26 @@ with tabs[2]:
             .agg({"Cantidad recurso": "sum", "Costo calculado": "sum"})
             .sort_values("Costo calculado", ascending=False)
         )
-        st.dataframe(
+        render_styled_table(
             resource_view,
-            hide_index=True,
-            use_container_width=True,
-            column_config={
-                "Cantidad recurso": st.column_config.NumberColumn(format="%.4f"),
-                "Rendimiento": st.column_config.NumberColumn(format="%.6f"),
-                "Factor pérdida": st.column_config.NumberColumn(format="%.4f"),
-                "Costo unitario": st.column_config.NumberColumn(format="$ %.0f"),
-                "Costo calculado": st.column_config.NumberColumn(format="$ %.0f"),
+            key="recursos",
+            formatters={
+                "Cantidad recurso": lambda value: fmt_number(number(value), 4),
+                "Rendimiento": lambda value: fmt_number(number(value), 6),
+                "Factor pérdida": lambda value: fmt_number(number(value), 4),
+                "Costo unitario": lambda value: fmt_money(number(value)),
+                "Costo calculado": lambda value: fmt_money(number(value)),
             },
         )
         st.markdown("**Totales agrupados por recurso y unidad**")
-        st.dataframe(unit_totals, hide_index=True, use_container_width=True)
+        render_styled_table(
+            unit_totals,
+            key="totales_recursos",
+            formatters={
+                "Cantidad recurso": lambda value: fmt_number(number(value), 4),
+                "Costo calculado": lambda value: fmt_money(number(value)),
+            },
+        )
 
 with tabs[3]:
     st.subheader("Calidad y consistencia")
@@ -1417,7 +1511,7 @@ with tabs[3]:
     if parsed["issues"]:
         issue_df = pd.DataFrame(parsed["issues"])
         st.warning(f"Se encontraron {len(issue_df)} observaciones que requieren revisión.")
-        st.dataframe(issue_df, hide_index=True, use_container_width=True)
+        render_styled_table(issue_df, key="observaciones")
     else:
         st.success("No se detectaron inconsistencias según las validaciones disponibles.")
 
@@ -1654,19 +1748,16 @@ with tabs[5]:
                             "Volumen (m³)": volume,
                             "Precio unitario": part["unit_price"] if part else None,
                         }
-                        st.dataframe(
+                        render_styled_table(
                             pd.DataFrame([ficha]),
-                            hide_index=True,
-                            use_container_width=True,
-                            column_config={
-                                "Precio unitario": st.column_config.NumberColumn(
-                                    format="$ %.0f"
+                            key="ficha_elemento_ifc",
+                            formatters={
+                                "Precio unitario": lambda value: fmt_money(number(value)),
+                                "Superficie (m²)": lambda value: fmt_number(
+                                    number(value), 3
                                 ),
-                                "Superficie (m²)": st.column_config.NumberColumn(
-                                    format="%.3f"
-                                ),
-                                "Volumen (m³)": st.column_config.NumberColumn(
-                                    format="%.3f"
+                                "Volumen (m³)": lambda value: fmt_number(
+                                    number(value), 3
                                 ),
                             },
                         )
@@ -1683,7 +1774,7 @@ with tabs[5]:
                                 "No hay recursos APU con líneas de cantidad vinculadas a esta partida."
                             )
                         else:
-                            st.dataframe(
+                            render_styled_table(
                                 apu_resources[
                                     [
                                         "Categoría",
@@ -1697,24 +1788,19 @@ with tabs[5]:
                                         "Costo calculado",
                                     ]
                                 ],
-                                hide_index=True,
-                                use_container_width=True,
-                                column_config={
-                                    "Rendimiento": st.column_config.NumberColumn(
-                                        format="%.6f"
+                                key="recursos_apu_elemento",
+                                formatters={
+                                    "Rendimiento": lambda value: fmt_number(
+                                        number(value), 6
                                     ),
-                                    "Factor pérdida": st.column_config.NumberColumn(
-                                        format="%.4f"
+                                    "Factor pérdida": lambda value: fmt_number(
+                                        number(value), 4
                                     ),
-                                    "Cantidad recurso": st.column_config.NumberColumn(
-                                        format="%.4f"
+                                    "Cantidad recurso": lambda value: fmt_number(
+                                        number(value), 4
                                     ),
-                                    "Costo unitario": st.column_config.NumberColumn(
-                                        format="$ %.0f"
-                                    ),
-                                    "Costo calculado": st.column_config.NumberColumn(
-                                        format="$ %.0f"
-                                    ),
+                                    "Costo unitario": lambda value: fmt_money(number(value)),
+                                    "Costo calculado": lambda value: fmt_money(number(value)),
                                 },
                             )
 
