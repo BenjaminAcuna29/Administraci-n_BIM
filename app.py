@@ -51,6 +51,12 @@ PLOTLY_SEQUENCE = [
     PALETTE["graphite"],
     PALETTE["ice"],
 ]
+DEFAULT_IFC_PATH = (
+    Path(__file__).parent
+    / "ifc_viewer"
+    / "COORDINADO"
+    / "PXU_CCPDRZ_FEDERADO_MOD_007_T.ifc"
+)
 
 st.markdown(
     """
@@ -991,6 +997,11 @@ def create_excel(data: dict[str, Any], budget_view: pd.DataFrame, resource_view:
     return output.getvalue()
 
 
+@st.cache_resource(show_spinner=False)
+def read_default_ifc(path: str, modified_ns: int) -> bytes:
+    return Path(path).read_bytes()
+
+
 @st.cache_resource(show_spinner="Leyendo propiedades y cantidades del modelo IFC...")
 def load_ifc_model(raw: bytes) -> tuple[Any, list[dict[str, Any]]]:
     if ifcopenshell is None:
@@ -1186,6 +1197,23 @@ with st.sidebar:
     st.header("Fuente de datos")
     upload = st.file_uploader("Cargar presupuesto Excel", type=["xlsx", "xlsm"])
     ifc_upload = st.file_uploader("Cargar modelo BIM IFC", type=["ifc"])
+    ifc_bytes: bytes | None = None
+    ifc_name = ""
+    if ifc_upload is not None:
+        ifc_bytes = ifc_upload.getvalue()
+        ifc_name = ifc_upload.name
+    elif DEFAULT_IFC_PATH.is_file():
+        try:
+            ifc_bytes = read_default_ifc(
+                str(DEFAULT_IFC_PATH),
+                DEFAULT_IFC_PATH.stat().st_mtime_ns,
+            )
+        except OSError as exc:
+            st.error(f"No fue posible cargar el IFC predeterminado: {exc}")
+        else:
+            ifc_name = DEFAULT_IFC_PATH.name
+            st.caption(f"Modelo IFC cargado automáticamente: {ifc_name}")
+
     default_files = sorted(
         path for path in Path(__file__).parent.glob("*.xlsx")
         if not path.name.startswith("~$")
@@ -1722,15 +1750,17 @@ with tabs[4]:
 
 with tabs[5]:
     st.subheader("Visor BIM 3D interactivo")
-    if ifc_upload is None:
-        st.info("Carga un archivo IFC desde la barra lateral para visualizar y vincular sus elementos.")
+    if ifc_bytes is None:
+        st.info(
+            "No se encontró el IFC predeterminado. Carga un archivo IFC desde la barra lateral "
+            "para visualizar y vincular sus elementos."
+        )
     elif ifcopenshell is None:
         st.error(
             "No está disponible IfcOpenShell. Instala las dependencias con "
             "`python -m pip install -r requirements.txt` y reinicia la aplicación."
         )
     else:
-        ifc_bytes = ifc_upload.getvalue()
         ifc_fingerprint = hashlib.sha256(ifc_bytes).hexdigest()
         if st.session_state.get("ifc_fingerprint") != ifc_fingerprint:
             st.session_state["ifc_fingerprint"] = ifc_fingerprint
@@ -1777,7 +1807,7 @@ with tabs[5]:
                     key="ifc_selected_gid",
                 )
                 st.caption(
-                    f"Modelo: **{ifc_upload.name}** · "
+                    f"Modelo: **{ifc_name}** · "
                     f"Elementos IFC disponibles: **{len(ifc_elements):,}**"
                 )
                 st.caption(
@@ -1821,7 +1851,7 @@ with tabs[5]:
                                 else:
                                     st.session_state["ifc_export_bytes"] = updated_ifc
                                     st.session_state["ifc_export_name"] = (
-                                        f"{Path(ifc_upload.name).stem}_presupuesto.ifc"
+                                        f"{Path(ifc_name).stem}_presupuesto.ifc"
                                     )
                                     st.session_state["ifc_assigned_codes"][
                                         selected_global_id
