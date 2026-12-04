@@ -24,9 +24,9 @@ La aplicación abre el libro `.xlsx` presente junto a `app.py` si no se carga ot
 - Cuando no detecta un total inequívoco de gastos generales, solicita que el usuario ingrese el monto validado.
 - Muestra alertas de fórmulas, datos faltantes, duplicidad de códigos y diferencias entre presupuesto, APU y catálogos.
 - Presenta las tablas con encabezados de alto contraste y filas alternadas; permite buscar y descargar cada tabla como CSV.
-- Permite cargar un modelo IFC, navegarlo en 3D y vincular elementos con partidas del presupuesto. Al guardar una asignación, descarga una copia IFC con el parámetro `Pset_Presupuesto.Codigo_Partida`.
+- Carga automáticamente `PXU_CCPDRZ_FEDERADO_MOD_007_T.ifc` desde la raíz del repositorio (o desde `ifc_viewer/COORDINADO/` como alternativa); también permite reemplazarlo desde el panel lateral, navegarlo en 3D y vincular elementos con partidas. Al guardar una asignación, descarga una copia IFC con el parámetro `Pset_Presupuesto.Codigo_Partida`.
 - Lee cantidades Qto_* en unidades SI y, si faltan, calcula bajo demanda el área superficial total y el volumen geométrico del elemento seleccionado.
 - El visor usa WebIFC y Three.js desde CDN; necesita conexión a internet para cargar sus módulos y el archivo WASM.
-- El tema corporativo se configura en `.streamlit/config.toml`; al desplegar, incluye ese archivo y `ifc_viewer/index.html` junto con `app.py`.
+- El tema corporativo se configura en `.streamlit/config.toml`; al desplegar, incluye ese archivo, `ifc_viewer/index.html`, el IFC en una de las rutas indicadas arriba y `app.py`.
 
 Los resultados son una herramienta de revisión y deben contrastarse con el libro fuente antes de usarlos para compras, pagos o decisiones contractuales.

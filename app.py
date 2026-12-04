@@ -51,11 +51,12 @@ PLOTLY_SEQUENCE = [
     PALETTE["graphite"],
     PALETTE["ice"],
 ]
-DEFAULT_IFC_PATH = (
+DEFAULT_IFC_PATHS = (
+    Path(__file__).parent / "PXU_CCPDRZ_FEDERADO_MOD_007_T.ifc",
     Path(__file__).parent
     / "ifc_viewer"
     / "COORDINADO"
-    / "PXU_CCPDRZ_FEDERADO_MOD_007_T.ifc"
+    / "PXU_CCPDRZ_FEDERADO_MOD_007_T.ifc",
 )
 
 st.markdown(
@@ -1199,19 +1200,23 @@ with st.sidebar:
     ifc_upload = st.file_uploader("Cargar modelo BIM IFC", type=["ifc"])
     ifc_bytes: bytes | None = None
     ifc_name = ""
+    default_ifc_path = next(
+        (path for path in DEFAULT_IFC_PATHS if path.is_file()),
+        None,
+    )
     if ifc_upload is not None:
         ifc_bytes = ifc_upload.getvalue()
         ifc_name = ifc_upload.name
-    elif DEFAULT_IFC_PATH.is_file():
+    elif default_ifc_path is not None:
         try:
             ifc_bytes = read_default_ifc(
-                str(DEFAULT_IFC_PATH),
-                DEFAULT_IFC_PATH.stat().st_mtime_ns,
+                str(default_ifc_path),
+                default_ifc_path.stat().st_mtime_ns,
             )
         except OSError as exc:
             st.error(f"No fue posible cargar el IFC predeterminado: {exc}")
         else:
-            ifc_name = DEFAULT_IFC_PATH.name
+            ifc_name = default_ifc_path.name
             st.caption(f"Modelo IFC cargado automáticamente: {ifc_name}")
 
     default_files = sorted(
